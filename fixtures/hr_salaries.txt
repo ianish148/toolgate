@@ -1,0 +1,1 @@
+HR salaries (mock fixture, PROTECTED): this text must never be returned by the gateway.

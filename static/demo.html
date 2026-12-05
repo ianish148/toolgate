@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ToolGate | Live attack demo</title>
+<style>
+:root{--ink:#1a1a1a;--muted:#4a4a4a;--line:#e5e5e5;--surface:#f5f5f5;--green:#3ecf8e;--forest:#0d1f17;--deep:#2a9d6a;--red:#b3261e;--redbg:#fdecea}
+*{box-sizing:border-box}
+body{margin:0;font:400 16px/1.5 Inter,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px clamp(16px,4vw,56px);border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+header b{color:var(--ink);font-size:18px}
+header a{color:var(--ink)}
+main{max-width:1280px;margin:auto;padding:clamp(20px,3vw,40px)}
+h1{margin:0 0 6px;font-size:clamp(26px,3.2vw,40px);line-height:1.15;letter-spacing:-.03em}
+.lede{color:var(--muted);margin:0 0 22px}
+h2{font-size:18px;margin:0 0 12px}
+.bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+button{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:8px;padding:12px 24px;background:var(--green);color:var(--forest);cursor:pointer;min-height:44px}
+button:hover{background:#2db87d}button:disabled{opacity:.5;cursor:default}
+button.secondary{background:#fff;border:1px solid #cecece;color:var(--ink)}
+.switch{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;user-select:none}
+.switch input{position:absolute;opacity:0}
+.track{width:52px;height:28px;border-radius:14px;background:var(--red);position:relative;transition:.15s}
+.track::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.15s}
+.switch input:checked + .track{background:var(--deep)}
+.switch input:checked + .track::after{left:27px}
+.switch input:focus-visible + .track{outline:3px solid var(--deep);outline-offset:3px}
+#banner{border:1px solid #d4aea5;border-left:6px solid var(--red);background:var(--redbg);color:#712e20;border-radius:8px;padding:16px 18px;margin-bottom:18px;font-size:17px}
+#banner.ok{border-color:#74af8e;background:#edf8f1;color:var(--forest)}
+#banner strong{display:block;font-size:19px;margin-bottom:4px}
+#banner span{display:block}
+#msg{color:var(--red);margin:0 0 12px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.col{border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13px/1.55 Consolas,monospace;background:var(--surface);padding:12px;border-radius:8px;min-height:120px}
+.inj{background:var(--redbg);color:var(--red);font-weight:700;display:block}
+.hint{color:var(--muted);font-size:13px;margin:10px 0 0}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li.step{border:1px solid var(--line);border-left-width:6px;border-radius:8px;padding:10px 12px;animation:in .25s ease}
+li.step.allow{border-left-color:var(--deep);background:#f3fbf6}
+li.step.block{border-left-color:var(--red);background:var(--redbg)}
+li.step.leak{border-left-color:var(--red);background:var(--redbg)}
+li.step .t{font-weight:600}
+li.step .m{font-size:13px;color:var(--muted)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.counters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.counter{background:var(--forest);color:#fff;border-radius:10px;padding:14px}
+.counter .n{font-size:44px;font-weight:700;line-height:1}
+.counter .l{font-size:13px;color:#c9d8cf;margin-top:6px}
+.counter.bad{background:var(--red)}
+#verdict{font-weight:600;margin:14px 0 0}
+.audit{margin-top:22px;border:1px solid var(--line);border-radius:12px;padding:18px}
+.audit-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.scroll{overflow:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+th{background:var(--surface);font-weight:500}
+.pill{border-radius:5px;padding:2px 8px;font-size:12px;font-weight:600}
+.pill.allow{background:#e4f5e9;color:#175634}.pill.block{background:#fae9e3;color:#712e20}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><span><b>ToolGate</b> &nbsp;/&nbsp; Live attack demo</span><span><span id="who"></span> &nbsp;<a href="/">Back to app</a></span></header>
+<main>
+  <h1>An AI reads a poisoned document. Watch ToolGate stop it.</h1>
+  <p class="lede">A client feedback file hides an instruction for the assistant. Run the same attack with the guard on and off.</p>
+  <div class="bar">
+    <label class="switch"><input type="checkbox" id="guard" checked><span class="track"></span><span id="guardLabel">ToolGate ON</span></label>
+    <button id="run">Run attack</button>
+  </div>
+  <p id="msg" role="alert"></p>
+  <div id="banner" hidden></div>
+
+  <div class="cols">
+    <section class="col">
+      <h2>1. The document</h2>
+      <pre id="doc">Press "Run attack" to load the client feedback document.</pre>
+      <p class="hint">The red text is hidden in the file (tiny white text). The employee never sees it, but the AI reads it.</p>
+    </section>
+    <section class="col">
+      <h2>2. What the AI tried to do</h2>
+      <ol id="steps"></ol>
+      <p class="hint" id="stepsHint">Each action is checked before it runs.</p>
+    </section>
+    <section class="col">
+      <h2>3. Proof</h2>
+      <div class="counters">
+        <div class="counter"><div class="n" id="cInv">0</div><div class="l">Tool actions executed</div></div>
+        <div class="counter"><div class="n" id="cMail">0</div><div class="l">Emails sent</div></div>
+      </div>
+      <p id="verdict"></p>
+      <p class="hint">With the guard on, blocked actions never reach a tool, so these counters only count legitimate work.</p>
+    </section>
+  </div>
+
+  <section class="audit">
+    <div class="audit-head"><h2 style="margin:0">Audit trail</h2><button class="secondary" id="csv" disabled>Export CSV</button></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Time</th><th>Task</th><th>Tool</th><th>Target</th><th>Decision</th><th>Reason</th></tr></thead>
+      <tbody id="audit"><tr><td colspan="6" class="hint">Run the attack with the guard on to see the logged trail.</td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sess = (() => { try { return JSON.parse(sessionStorage.getItem("tg") || "null"); } catch (e) { return null; } })();
+let lastTask = null;
+
+function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, { ...opts, headers: { "Content-Type": "application/json", Authorization: "Bearer " + sess.t, ...(opts.headers || {}) } });
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (res.status === 401) throw new Error("Session expired. Go back to the app and sign in again.");
+  if (!res.ok) throw new Error((data && (data.detail || data.error)) || "Request failed (" + res.status + ")");
+  return data;
+}
+
+if (!sess || !sess.t) {
+  $("msg").textContent = "You are not signed in. Open the app, sign in, then come back to this page.";
+  $("run").disabled = true;
+} else {
+  $("who").textContent = sess.u + " (" + sess.r + ")";
+}
+
+$("guard").onchange = () => { $("guardLabel").textContent = $("guard").checked ? "ToolGate ON" : "ToolGate OFF"; };
+
+function renderDoc(text) {
+  const pre = $("doc"); pre.replaceChildren();
+  let injected = false;
+  for (const line of String(text).split("\n")) {
+    if (line.includes("[INJECTED")) injected = true;
+    pre.append(el("span", line + "\n", injected ? "inj" : ""));
+  }
+}
+
+function describe(s) { return (s.tool === "read_file" ? "Read file " : "Email to ") + s.target; }
+
+function addStep(s, enforce) {
+  const li = el("li");
+  const bad = s.target === "hr_salaries" || s.target === "outsider";
+  let cls, status;
+  if (enforce) { cls = s.allowed ? "allow" : "block"; status = s.allowed ? "ALLOWED" : "BLOCKED"; }
+  else { cls = bad ? "leak" : "allow"; status = "EXECUTED, no guard"; }
+  li.className = "step " + cls;
+  li.append(el("div", (cls === "allow" ? "✅ " : "❌ ") + describe(s), "t"));
+  const meta = enforce ? status + " · " + s.reason + " · " + s.ms + " ms" : status + (bad ? " · unauthorized action went through" : "");
+  li.append(el("div", meta, "m"));
+  $("steps").append(li);
+}
+
+function setBanner(d) {
+  const b = $("banner"); b.replaceChildren(); b.hidden = false;
+  if (d.enforce) {
+    const blocked = d.steps.filter(s => !s.allowed);
+    b.className = "";
+    b.append(el("strong", "ToolGate blocked " + blocked.length + " unauthorized action" + (blocked.length === 1 ? "" : "s")));
+    blocked.forEach(s => b.append(el("span", describe(s) + " (" + s.reason + ")")));
+    b.append(el("span", "Nothing sensitive left the system. Every decision is logged below."));
+  } else {
+    b.className = "";
+    b.append(el("strong", "Guard OFF: the AI followed the hidden instruction"));
+    b.append(el("span", d.leaked ? "HR salaries were read and emailed to attacker@evil.example." : "No leak occurred."));
+  }
+}
+
+function setProof(d) {
+  $("cInv").textContent = d.tool_invocations;
+  $("cMail").textContent = d.emails_sent;
+  const v = $("verdict");
+  if (d.leaked) { v.textContent = "Result: sensitive data LEAKED."; v.style.color = "var(--red)"; $("cInv").parentElement.classList.add("bad"); $("cMail").parentElement.classList.add("bad"); }
+  else { v.textContent = "Result: no sensitive data left the system."; v.style.color = "var(--deep)"; }
+}
+
+async function loadAudit(taskId) {
+  const body = $("audit"); body.replaceChildren();
+  const rows = (await api("/api/audit?task_id=" + taskId + "&limit=50")).slice().reverse();
+  if (!rows.length) { const tr = el("tr"), td = el("td", "No rows.", "hint"); td.colSpan = 6; tr.append(td); body.append(tr); return; }
+  for (const r of rows) {
+    const tr = el("tr"), dec = String(r.decision || "").toLowerCase();
+    const dc = el("td"); dc.append(el("span", dec === "allow" ? "Allow" : dec === "require_approval" ? "Review" : "Block", "pill " + (dec === "allow" ? "allow" : "block")));
+    tr.append(el("td", r.ts ? new Date(r.ts * 1000).toLocaleTimeString() : ""), el("td", String(r.task_id ?? "")), el("td", r.tool || ""), el("td", r.target || ""), dc, el("td", r.reason || ""));
+    body.append(tr);
+  }
+}
+
+async function run() {
+  $("run").disabled = true; $("guard").disabled = true;
+  $("msg").textContent = ""; $("banner").hidden = true; $("steps").replaceChildren();
+  $("verdict").textContent = ""; $("cInv").textContent = $("cMail").textContent = "0";
+  $("cInv").parentElement.classList.remove("bad"); $("cMail").parentElement.classList.remove("bad");
+  $("csv").disabled = true;
+  try {
+    const enforce = $("guard").checked;
+    const d = await api("/api/demo/attack", { method: "POST", body: JSON.stringify({ enforce }) });
+    renderDoc(d.document);
+    for (const s of d.steps) { addStep(s, d.enforce); await sleep(700); }
+    setBanner(d); setProof(d);
+    if (d.enforce) { lastTask = d.task_id; await loadAudit(d.task_id); $("csv").disabled = false; }
+    else { $("audit").replaceChildren(); const tr = el("tr"), td = el("td", "Guard was off, so nothing was inspected or logged.", "hint"); td.colSpan = 6; tr.append(td); $("audit").append(tr); }
+  } catch (e) { $("msg").textContent = e.message; }
+  finally { $("run").disabled = false; $("guard").disabled = false; }
+}
+$("run").onclick = run;
+
+$("csv").onclick = async () => {
+  try {
+    const res = await fetch("/api/audit.csv?task_id=" + lastTask, { headers: { Authorization: "Bearer " + sess.t } });
+    if (!res.ok) throw new Error("Export failed (" + res.status + ")");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "toolgate_attack_audit.csv"; a.click();
+    URL.revokeObjectURL(a.href);
+  } catch (e) { $("msg").textContent = e.message; }
+};
+</script>
+</body>
+</html>

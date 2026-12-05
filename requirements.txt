@@ -1,0 +1,8 @@
+fastapi==0.165.1
+# FastAPI telemetry calls the positional logger API from OpenTelemetry 1.45.
+opentelemetry-api>=1.45,<1.46
+uvicorn
+httpx
+psycopg[binary]>=3.2,<4
+pypdf>=6.0,<8
+wasmtime>=38,<60
